@@ -1,0 +1,7 @@
+name = "HeteroLobEquilibrium"
+version = "1.0.0"
+srcDir = "anc/lean"
+defaultTargets = ["HeteroLobEquilibrium"]
+
+[[lean_lib]]
+name = "HeteroLobEquilibrium"

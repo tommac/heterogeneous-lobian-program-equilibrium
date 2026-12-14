@@ -1,0 +1,6 @@
+name = "hetero-lob-equilibrium"
+version = "0.1.0"
+defaultTargets = ["HeteroLobEquilibrium"]
+
+[[lean_lib]]
+name = "HeteroLobEquilibrium"

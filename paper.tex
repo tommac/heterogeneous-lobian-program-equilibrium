@@ -1,0 +1,603 @@
+\documentclass[11pt]{amsart}
+\usepackage[margin=1.2in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array}
+\usepackage[colorlinks,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\emergencystretch=1.5em
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\code}[1]{\textup{\texttt{#1}}}
+\newcommand{\us}{\_\allowbreak}
+\newcommand{\GL}{\mathrm{GL}}
+\newcommand{\PA}{\mathrm{PA}}
+\newcommand{\ZFC}{\mathrm{ZFC}}
+\newcommand{\Con}{\mathrm{Con}}
+\newcommand{\Prf}{\mathrm{Prf}}
+
+\title[Heterogeneous Provability Reflexivity and Program Equilibrium]{Heterogeneous Provability Reflexivity: Wedge-Gluing Impossibility, the 1-Consistency Band, and Threshold Program Equilibrium}
+\author{Tom Maciejewski}
+\address{Independent researcher, New Jersey, USA}
+\email{tommaciejewski4@gmail.com}
+\subjclass[2020]{03F45, 91A26, 03B45, 68V20}
+\keywords{provability logic, Lob's theorem, program equilibrium, heterogeneous formal theories, Kripke semantics, Rosser provability, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+In one-shot program equilibrium, players submit programs that read each other's source code before acting. In Godel--Lob logic ($\mathrm{GL}$), two `FairBot` programs cooperate in the Prisoner's Dilemma via Lob's theorem, while two `PrudentBot` programs ($T + \mathrm{Con}(T)$) cooperate with each other and `FairBot` yet defect against `CooperateBot`. Prior analyses assume a shared theory $T$. Here we study heterogeneous reasoners with distinct $\Sigma_1$-sound extensions $T_1, \dots, T_N \supseteq I\Sigma_1$ in polymodal logic $\mathrm{GL}_N^{\Sigma_1}$ (individual $\mathrm{GL}$ plus $\Box_j \varphi \to \Box_i \Box_j \varphi$, with no cross-consistency axioms). First, $R_i \circ R_j \subseteq R_j$ and irreflexivity force transitivity and strict acyclicity of $\bigcup_{i=1}^N R_i$, extending Sambin--De Jongh fixed-point uniqueness to $N$ reasoners (sharp on $2$ worlds without $\Box_j \varphi \to \Box_i \Box_j \varphi$). Second, in $N$-player $k$-threshold public-goods dilemmas, heterogeneous `ThresholdFairBot` coalitions of size $s \ge k$ cooperate universally without mutual consistency proofs, whereas for $s < k$ every consistent member defects in one step, giving strict Nash equilibrium at $s = k$. Third, a Wedge-Gluing Impossibility Theorem proves that no positive ($\Sigma_1$-halting) modal strategies $(M_1(\Box_1), M_2(\Box_2))$ can both defect against `CooperateBot` at a consistent world and guarantee cooperation across consistent $\mathrm{GL}_2^{\Sigma_1}$ models. Fourth, heterogeneous `PrudentBot` cooperates only when $T_1 + \mathrm{Con}(T_1) \vdash \mathrm{Con}(T_2)$ and $T_2 + \mathrm{Con}(T_2) \vdash \mathrm{Con}(T_1)$ (failing even for $\mathrm{PA}$ vs.\ $\mathrm{PA} + \mathrm{Con}(\mathrm{PA})$ or $\mathrm{ZFC}$), while Rosser predicates satisfy $\vdash \neg \Box^{\mathrm{R}}\bot$ yet violate Lob's rule. All 24 theorems and two conjectures are checked in Lean~4.35.0.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+
+When rational decision-makers interact through transparent source code---whether as smart
+contracts, automated mechanism commitments, or proof-carrying programs---the classical
+impossibility of cooperation in the one-shot Prisoner's Dilemma changes character.
+Following Howard~\cite{Howard1988} and Tennenholtz~\cite{Tennenholtz2004}, a \emph{program
+equilibrium} is a Nash equilibrium in the meta-game whose pure strategies are programs
+$M_1, \dots, M_N$ taking the profile of source codes $(\ulcorner M_1 \urcorner, \dots,
+\ulcorner M_N \urcorner)$ as input. While Tennenholtz's original \code{CliqueBot}
+(``cooperate if the opponent's source text equals mine verbatim'') is brittle against the
+slightest syntactic refactoring, Barasz, Christiano, Fallenstein, Herreshoff, LaVictoire,
+and Yudkowsky~\cite{Barasz2014} (see also Critch~\cite{Critch2019} and
+Oesterheld~\cite{Oesterheld2019}) showed that \emph{provability logic}---specifically
+Godel--Lob modal logic $\GL$~\cite{Lob1955,Solovay1976,Boolos1993}---supports
+representation-independent semantic equilibrium:
+\begin{itemize}
+  \item \code{FairBot}$(T)$ searches for a proof in a fixed formal theory $T$ (such as
+    Peano Arithmetic $\PA$) that its opponent outputs Cooperate ($C$) against
+    \code{FairBot}$(T)$, returning $C$ if found and Defect ($D$) otherwise. By Lob's
+    theorem, two \code{FairBot}$(\PA)$ programs written in completely different styles
+    provably output $(C,C)$.
+  \item However, \code{FairBot}$(\PA)$ also cooperates with \code{CooperateBot} (which
+    outputs $C$ unconditionally), failing to collect the temptation payoff $T_{\mathrm{PD}}
+    > R_{\mathrm{PD}}$ and allowing evolutionary drift toward \code{CooperateBot} followed
+    by \code{DefectBot} invasion. To cure this vulnerability, Barasz et~al.\ introduced
+    \code{PrudentBot}$(T)$, which outputs $C$ against $X$ if and only if
+    \begin{equation}\label{eq:prudent-def}
+      T \vdash \bigl[X(\text{\code{PrudentBot}}(T)) = C\bigr]
+      \quad\text{and}\quad
+      T + \Con(T) \vdash \bigl[X(\text{\code{DefectBot}}) = D\bigr].
+    \end{equation}
+    When both players use the \emph{same} sound theory $T$, \code{PrudentBot}$(T)$
+    cooperates with itself and with \code{FairBot}$(T)$, defects against \code{DefectBot},
+    and exploits \code{CooperateBot}.
+\end{itemize}
+
+A widespread intuition in the program-equilibrium literature is that replacing syntactic
+comparison by $\Sigma_1$ proof search liberates cooperative agents from having to share the
+same internal formal system. In practice, distinct formal verifiers never share identical
+axiomatic bases: one program may reason inside $\PA$ or primitive recursive arithmetic, a
+second inside $\mathrm{ACA}_0$ or Lean's Calculus of Inductive Constructions, and a third
+inside $\ZFC$ or an incomparable domain axiomatization $\PA + \Phi_i$. Because every
+recursively enumerable theory $T_i \supseteq I\Sigma_1$ proves verifiable $\Sigma_1$-completeness
+for every recursively enumerable provability predicate $\Box_j := \mathrm{Prov}_{T_j}$,
+heterogeneous $\Sigma_1$-sound reasoners satisfy \emph{polymodal provability logic with
+bidirectional Cross-$\Sigma_1$-Completeness}, denoted $\GL_N^{\Sigma_1}$:
+\begin{enumerate}
+  \item[(A1)] Individual $\GL$ for each $\Box_i$ ($1 \le i \le N$): propositional tautologies,
+    Modus Ponens, Necessitation, Normality $\Box_i(\varphi \to \psi) \to (\Box_i\varphi \to
+    \Box_i\psi)$, Positive Introspection $\Box_i\varphi \to \Box_i\Box_i\varphi$, and Lob's
+    axiom $\Box_i(\Box_i\varphi \to \varphi) \to \Box_i\varphi$;
+  \item[(A2)] Bidirectional Cross-$\Sigma_1$-Completeness:
+    $\Box_j \varphi \to \Box_i \Box_j \varphi$ for all $i, j \in \{1, \dots, N\}$.
+\end{enumerate}
+Crucially, $\GL_N^{\Sigma_1}$ imposes \emph{no cross-consistency or cross-reflection axioms}:
+by Godel's second incompleteness theorem, $\PA$ cannot prove $\Con(\ZFC)$ (indeed
+$\PA + \Con(\PA) \nvdash \Con(\PA + \Con(\PA))$), nor can two incomparable extensions
+$\PA + \Phi_1$ and $\PA + \Phi_2$ prove each other's consistency.
+
+In this paper we prove a sharp structural split governing reflexivity and program
+equilibrium across heterogeneous theories in $\GL_N^{\Sigma_1}$.
+
+\subsection*{Main results}
+
+\begin{enumerate}
+  \item \textbf{Joint Acyclicity and Polymodal Sambin--De Jongh Uniqueness
+    (Theorem~\ref{thm:acyclicity}):} On any $N$-reasoner Kripke frame
+    $(W, R_1, \dots, R_N)$, individual irreflexivity ($\neg(w R_i w)$) combined with the
+    frame correspondent of Cross-$\Sigma_1$-Completeness ($R_i \circ R_j \subseteq R_j$
+    for all $i,j$) automatically entails individual transitivity and \emph{collapses every
+    alternating path in $\bigcup_{i=1}^N R_i$ to a single step in its final modality}. Thus
+    $\bigcup_{i=1}^N R_i$ is strictly acyclic, and every strictly modalized $N$-reasoner
+    fixed-point system admits a unique global solution on every finite (or ranked)
+    $\GL_N^{\Sigma_1}$ frame. Dropping Cross-$\Sigma_1$-Completeness ($\GL_1 \otimes \GL_2$)
+    destroys both acyclicity and fixed-point uniqueness on a $2$-world counterexample.
+
+  \item \textbf{Heterogeneous $k$-of-$N$ Threshold Equilibrium
+    (Theorem~\ref{thm:threshold}):} In an $N$-player $k$-threshold public-goods dilemma
+    (reward $r > c > 0$ unlocked when $\ge k$ players pay cooperation cost $c$), let a
+    coalition $S \subseteq \{1,\dots,N\}$ of size $|S| = s$ deploy heterogeneous
+    \code{ThresholdFairBot}$_k(T_i)$ strategies across \emph{arbitrary} mutually untrusted
+    theories $\{T_i\}_{i \in S}$ in $\GL_N^{\Sigma_1}$, while players outside $S$ play
+    \code{DefectBot}. When $s \ge k$, all $s$ coalition members provably cooperate at
+    every world; when $s < k$, every consistent coalition member ($\neg \Box_i\bot$)
+    defects in a single step. At $s = k$, unilateral deviation to \code{DefectBot} strictly
+    drops the deviator's payoff from $r - c > 0$ to $0$, yielding a strict heterogeneous
+    program equilibrium without shared consistency assumptions.
+
+  \item \textbf{The Wedge-Gluing Impossibility Theorem
+    (Theorem~\ref{thm:wedge}):} By contrast, sucker-avoidance (exploiting unconditional
+    \code{CooperateBot}) is \emph{fundamentally incompatible} with theory-agnostic
+    cooperation among positive ($\Sigma_1$-halting) modal reasoners. Specifically, let
+    $e_1(\Box_1)$ and $e_2(\Box_2)$ be arbitrary positive boolean combinations of
+    single-reasoner provability atoms $\Box_i(\psi)$ of any modal nesting depth. If $e_1$
+    defects against \code{CooperateBot} at the consistent root of some finite $\GL$ frame
+    $(W_1, R_1)$, then on an explicit $(|W_1|+1)$-world \emph{Disjoint-Cone Wedge Frame}
+    validating $\GL_2^{\Sigma_1}$ with $\neg\Box_1\bot \wedge \neg\Box_2\bot$ at the root,
+    mutual cooperation $(C,C)$ provably fails.
+
+  \item \textbf{The 1-Consistency Band for \code{PrudentBot} and Rosser--Kreisel Duality
+    (Theorem~\ref{thm:band}):} Heterogeneous $(\text{\code{PrudentBot}}(T_1),
+    \text{\code{PrudentBot}}(T_2))$ achieves mutual cooperation only inside the
+    \emph{1-Consistency Band}
+    \[
+      T_1 + \Con(T_1) \vdash \Con(T_2)
+      \quad\text{and}\quad
+      T_2 + \Con(T_2) \vdash \Con(T_1),
+    \]
+    which holds for equiconsistent pairs (such as $\mathrm{ZF}$ and $\ZFC$) and fails as
+    soon as one theory exceeds the other by even a single consistency jump ($T_1 = \PA$,
+    $T_2 = \PA + \Con(\PA)$ or $\ZFC$, where \emph{both} players collapse to $(D,D)$!).
+    Attempting to bypass this band by substituting Rosser's witness-comparison predicate
+    $\Box_i^{\mathrm{R}}$ makes $\neg\Box_i^{\mathrm{R}}\bot$ an unconditional first-order
+    tautology, yet provably forfeits Lob's rule at $\bot$ (Kreisel--Lob duality).
+\end{enumerate}
+
+Section~\ref{sec:conjectures} formulates two open conjectures---on escape from Wedge-Gluing
+via polynomial proof-length bounds (\textbf{Conjecture~\ref{conj:bounded-hetero}}) and on
+linear Kripke stabilization rank $2d + 1$ in $\GL_2^{\Sigma_1}$
+(\textbf{Conjecture~\ref{conj:rank}})---both formalized as Lean~4.35.0 benchmarks in
+Section~\ref{sec:lean}.
+
+\section{Polymodal Kripke Geometry and Fixed-Point Uniqueness}\label{sec:kripke}
+
+Recall by Solovay's completeness theorem~\cite{Solovay1976,Boolos1993} that single-agent
+$\GL$ is sound and complete with respect to finite irreflexive transitive Kripke frames.
+For $N \ge 1$ heterogeneous reasoners, we isolate the exact frame class corresponding to
+$\GL_N^{\Sigma_1}$.
+
+\begin{definition}[$\GL_N^{\Sigma_1}$ Kripke frames]
+An $N$-reasoner \emph{polymodal provability frame} is a tuple
+$\mathcal{F} = (W, R_1, \dots, R_N)$ consisting of a set of worlds $W$ and accessibility
+relations $R_i \subseteq W \times W$ ($1 \le i \le N$) satisfying:
+\begin{enumerate}
+  \item \emph{Individual irreflexivity:} $\neg(w R_i w)$ for all $i \in \{1,\dots,N\}$ and
+    $w \in W$;
+  \item \emph{Cross-$\Sigma_1$ absorption:} for all $i, j \in \{1,\dots,N\}$ and
+    $u, v, z \in W$, $u R_i v \text{ and } v R_j z \Rightarrow u R_j z$
+    (in relational notation, $R_i \circ R_j \subseteq R_j$).
+\end{enumerate}
+We say that $\mathcal{F}$ is \emph{ranked} if there exists a Kripke rank function
+$\rho : W \to \mathbb{N}$ such that $u R_i v \Rightarrow \rho(v) < \rho(u)$ for all $i, u, v$.
+For any proposition $P \subseteq W$, $\Box_i P := \{w \in W : \forall v,\ w R_i v \Rightarrow
+v \in P\}$, and Reasoner~$i$ is \emph{consistent at $w$} ($\mathcal{F}, w \models \neg\Box_i\bot$)
+if and only if $R_i(w) := \{v \in W : w R_i v\} \neq \emptyset$.
+\end{definition}
+
+\begin{theorem}[Joint Acyclicity and Fixed-Point Uniqueness]\label{thm:acyclicity}
+Let $\mathcal{F} = (W, R_1, \dots, R_N)$ be any $\GL_N^{\Sigma_1}$ frame.
+\begin{enumerate}
+  \item \textbf{Single-step path collapse and joint acyclicity:} Each $R_i$ is
+    automatically transitive ($R_i \circ R_i \subseteq R_i$). Moreover, every nonempty
+    directed path $u_0 \xrightarrow{R_{i_1}} u_1 \xrightarrow{R_{i_2}} \cdots
+    \xrightarrow{R_{i_m}} u_m$ ($m \ge 1$) in the joint graph
+    $R_{\cup} := \bigcup_{i=1}^N R_i$ satisfies $u_0 R_{i_m} u_m$. Consequently, $R_{\cup}$
+    contains no directed cycles of any length $m \ge 1$, and every finite $\GL_N^{\Sigma_1}$
+    frame admits a Kripke rank $\rho : W \to \mathbb{N}$ validating all axioms of
+    $\GL_N^{\Sigma_1}$ (including Lob's axiom for each $\Box_i$).
+  \item \textbf{Polymodal Sambin--De Jongh uniqueness:} On any ranked $\GL_N^{\Sigma_1}$
+    frame $(\mathcal{F}, \rho)$, let $\Phi = (\Phi_1, \dots, \Phi_N) : \mathcal{P}(W)^N \to
+    \mathcal{P}(W)^N$ be any strictly modalized operator, meaning that for all
+    $P, Q \in \mathcal{P}(W)^N$, $i \in \{1,\dots,N\}$, and $w \in W$,
+    \[
+      \bigl(\forall j,\ \forall v \in W,\ \rho(v) < \rho(w) \Rightarrow (v \in P_j \Leftrightarrow
+      v \in Q_j)\bigr)
+      \;\Longrightarrow\;
+      \bigl(w \in \Phi_i(P) \Leftrightarrow w \in \Phi_i(Q)\bigr).
+    \]
+    Then $\Phi$ admits a \emph{unique} simultaneous fixed point $P = \Phi(P)$.
+  \item \textbf{Necessity of Cross-$\Sigma_1$-Completeness:} On the $2$-world frame
+    $W = \{w_0, w_1\}$ with $R_1 = \{(w_0, w_1)\}$ and $R_2 = \{(w_1, w_0)\}$, each $R_i$
+    individually validates $\GL$, yet $R_1 \circ R_2 \nsubseteq R_2$, $R_1 \cup R_2$ has a
+    $2$-cycle, and the bimodal \code{FairBot} system $p_1 \leftrightarrow \Box_1 p_2$,
+    $p_2 \leftrightarrow \Box_2 p_1$ admits two distinct solutions:
+    $(p_1(w_0), p_1(w_1), p_2(w_0), p_2(w_1)) = (T, T, T, T)$ and $(F, T, T, F)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Setting $i = j$ in $R_i \circ R_j \subseteq R_j$ gives $R_i \circ R_i \subseteq R_i$.
+For single-step path collapse we induct on path length $m \ge 1$: the base $m = 1$ is
+tautological, and if $u_0 \xrightarrow{R_{i_1}} u_1$ is followed by a path of length
+$m - 1$ from $u_1$ to $u_m$ ending in modality $i_m$, the induction hypothesis gives
+$u_1 R_{i_m} u_m$, whence Cross-$\Sigma_1$ absorption yields $u_0 R_{i_m} u_m$. Any closed
+cycle $w = u_0 \to \cdots \to u_m = w$ ($m \ge 1$) would force $w R_{i_m} w$, contradicting
+irreflexivity of $R_{i_m}$. Thus $(W, R_{\cup})$ is a DAG; when $W$ is finite, topological
+height in $(W, R_{\cup})$ defines a valid Kripke rank $\rho$. Soundness of Cross-$\Sigma_1$
+($\Box_j P \subseteq \Box_i \Box_j P$) and Lob's axiom on ranked frames follows immediately
+from $R_i \circ R_j \subseteq R_j$ and strong induction on $\rho(v)$.
+
+(2) Existence and uniqueness both follow by strong induction on $r = \rho(w)$: defining
+$P_i$ on $\{w : \rho(w) = r\}$ from already-determined values on $\{v : \rho(v) < r\}$
+via $w \in P_i \Leftrightarrow w \in \Phi_i(P)$ constructs a fixed point, and if $P, Q$ are
+any two fixed points satisfying agreement on $\{v : \rho(v) < r\}$, strict modalization
+yields $w \in P_i \Leftrightarrow w \in \Phi_i(P) \Leftrightarrow w \in \Phi_i(Q)
+\Leftrightarrow w \in Q_i$ for every $w$ with $\rho(w) = r$.
+
+(3) On $W = \{w_0, w_1\}$ with $R_1 = \{(w_0, w_1)\}$ and $R_2 = \{(w_1, w_0)\}$, note that
+$R_1(w_1) = \emptyset$ and $R_2(w_0) = \emptyset$ force $p_1(w_1) = T$ and $p_2(w_0) = T$,
+while $p_1(w_0) \leftrightarrow p_2(w_1)$ leaves both $p_1(w_0) = p_2(w_1) = T$ and
+$p_1(w_0) = p_2(w_1) = F$ as valid solutions.
+\end{proof}
+
+\section{Heterogeneous $k$-of-$N$ Threshold Program Equilibrium}\label{sec:threshold}
+
+Consider an $N$-player \emph{$k$-threshold public-goods game} ($1 \le k \le N$) with
+individual cooperation cost $c > 0$ and threshold public reward $r > c$: given an action
+profile $\sigma \in \{C, D\}^N$ with $n_C(\sigma) := |\{j : \sigma_j = C\}|$, Player~$i$'s payoff is
+\[
+  U_i(\sigma) \;:=\; r \cdot \mathbf{1}[n_C(\sigma) \ge k] \;-\; c \cdot \mathbf{1}[\sigma_i = C].
+\]
+In the non-reflective game of raw actions, $D$ strictly dominates $C$ whenever $n_C(\sigma_{-i})
+\neq k - 1$ (and at $k = N$ with $r > c$, any $(D,\dots,D)$ profile is a zero-payoff trap).
+Now equip each player $i \in \{1,\dots,N\}$ with their own $\Sigma_1$-sound formal theory
+$T_i \supseteq I\Sigma_1$ (no two $T_i, T_j$ assumed equal or mutually consistent!), and
+define \code{ThresholdFairBot}$_k(T_i)$ to output $C$ against profile $M_{-i}$ if and only if
+\[
+  T_i \;\vdash\; \Bigl|\bigl\{j \neq i : M_j(M) = C\bigr\}\Bigr| \;\ge\; k - 1.
+\]
+
+\begin{theorem}[Heterogeneous $k$-of-$N$ Threshold Equilibrium]\label{thm:threshold}
+Let $\mathcal{F} = (W, R_1, \dots, R_N, \rho)$ be any ranked $\GL_N^{\Sigma_1}$ frame, let
+$S \subseteq \{1,\dots,N\}$ be a coalition of size $|S| = s$ playing
+\code{ThresholdFairBot}$_k(T_i)$, and let $\{1,\dots,N\} \setminus S$ play \code{DefectBot}
+($p_j \equiv \bot$). Let $p = (p_1, \dots, p_N)$ be the unique simultaneous fixed point:
+\[
+  p_i(w) \;\Longleftrightarrow\;
+  \begin{cases}
+    \forall v \in R_i(w),\ 1 + |\{j \neq i : p_j(v)\}| \ge k & \text{if } i \in S, \\
+    \mathrm{false} & \text{if } i \notin S.
+  \end{cases}
+\]
+\begin{enumerate}
+  \item \textbf{Super-threshold universal cooperation ($s \ge k$):} For every $i \in S$ and
+    \emph{every} world $w \in W$, $p_i(w) = \mathrm{true}$.
+  \item \textbf{Sub-threshold one-step defection ($s < k$):} For every $i \in S$ and every
+    world $w \in W$ at which $T_i$ is consistent ($R_i(w) \neq \emptyset$),
+    $p_i(w) = \mathrm{false}$.
+  \item \textbf{Strict program equilibrium at critical coalition $s = k$:} At any world
+    $w_0$ where every $T_j$ is consistent ($R_j(w_0) \neq \emptyset$), every member $i \in S$
+    of an $s = k$ coalition earns payoff $U_i = r - c > 0$, whereas unilateral deviation by
+    Player~$i$ to \code{DefectBot} reduces the remaining coalition to size $k - 1 < k$,
+    causing all remaining $k - 1$ heterogeneous players to switch to $D$ at $w_0$ and
+    strictly dropping Player~$i$'s payoff to $0 < r - c$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Assume $s \ge k$; we prove $p_i(w) = \mathrm{true}$ for all $i \in S$ by strong
+induction on $\rho(w)$. Fix $w \in W$ and $i \in S$. For every $v \in R_i(w)$,
+$\rho(v) < \rho(w)$, so by the induction hypothesis $p_j(v) = \mathrm{true}$ for all
+$j \in S \setminus \{i\}$. Since $|S \setminus \{i\}| = s - 1 \ge k - 1$, we have
+$1 + |\{j \neq i : p_j(v)\}| \ge 1 + (s - 1) = s \ge k$. Because $v \in R_i(w)$ was
+arbitrary, $p_i(w) = \mathrm{true}$.
+
+(2) Assume $s < k$, fix $i \in S$, and let $w \in W$ satisfy $R_i(w) \neq \emptyset$; pick
+any $v \in R_i(w)$. Notice that even if $v$ is an inconsistent terminal world where all
+$j \in S$ evaluate to $\mathrm{true}$, every \code{DefectBot} $j \notin S$ still satisfies
+$p_j(v) = \mathrm{false}$! Hence $|\{j \neq i : p_j(v)\}| \le |S \setminus \{i\}| = s - 1$,
+so $1 + |\{j \neq i : p_j(v)\}| \le s < k$. Witness $v \in R_i(w)$ refutes the universal
+box condition at $w$, giving $p_i(w) = \mathrm{false}$ in one step without induction.
+
+(3) At $s = k$, part~(1) gives $\sigma_j = C$ for $j \in S$ and $\sigma_j = D$ for $j \notin S$ at
+$w_0$, so $n_C(\sigma) = k$ and $U_i(\sigma) = r - c > 0$ for $i \in S$. When $i \in S$ deviates to
+\code{DefectBot}, the surviving coalition $S' = S \setminus \{i\}$ has size $k - 1 < k$, so
+by part~(2) every player $j \in S'$ plays $D$ at $w_0$, giving $n_C(\sigma') = 0 < k$ and
+$U_i(\sigma') = 0 < r - c$. (Moreover, no player $j \notin S$ can profit by switching to $C$,
+which would yield $r - c < r = U_j(\sigma)$.)
+\end{proof}
+
+\section{The Wedge-Gluing Impossibility Theorem and the 1-Consistency Band}\label{sec:wedge}
+
+Theorem~\ref{thm:threshold} shows that reciprocal cooperation (`FairBot` and
+`ThresholdFairBot`) transfers effortlessly across completely unrelated $\Sigma_1$-sound
+theories. We now prove that \emph{sucker-avoidance}---defecting against unconditional
+\code{CooperateBot}---suffers an exact topological obstruction in $\GL_2^{\Sigma_1}$.
+
+To capture \emph{every} halting proof-search decision rule for Reasoner~$i$, let
+$\mathcal{L}_{\mathrm{mod}}$ be the grammar of arbitrary single-modality formulas built
+from $\top, \bot, p_{\mathrm{self}}, p_{\mathrm{opp}}$ via $\neg, \wedge, \vee, \Box_{\mathrm{self}}$
+(allowing arbitrary modal depth, including $\Box_{\mathrm{self}}^+ \psi :=
+\Box_{\mathrm{self}}(\neg\Box_{\mathrm{self}}\bot \to \psi)$ and nested consistency guards),
+and let $\mathcal{L}_{\Sigma_1}^+$ be the class of \emph{positive $\Sigma_1$ strategies}
+built from $\top, \bot$, and $\Box_{\mathrm{self}}(\psi)$ ($\psi \in \mathcal{L}_{\mathrm{mod}}$)
+using only $\wedge$ and $\vee$.
+
+\begin{lemma}[Dead-end dichotomy for positive $\Sigma_1$ strategies]\label{lem:dead-end}
+Define $\mathrm{alive} : \mathcal{L}_{\Sigma_1}^+ \to \{\mathrm{true}, \mathrm{false}\}$
+recursively by $\mathrm{alive}(\top) = \mathrm{alive}(\Box_{\mathrm{self}}(\psi)) =
+\mathrm{true}$, $\mathrm{alive}(\bot) = \mathrm{false}$,
+$\mathrm{alive}(e_1 \wedge e_2) = \mathrm{alive}(e_1) \wedge \mathrm{alive}(e_2)$, and
+$\mathrm{alive}(e_1 \vee e_2) = \mathrm{alive}(e_1) \vee \mathrm{alive}(e_2)$. For every
+$e \in \mathcal{L}_{\Sigma_1}^+$:
+\begin{enumerate}
+  \item if $\mathrm{alive}(e) = \mathrm{false}$, then $e$ evaluates to $\mathrm{false}$ on
+    every Kripke frame, valuation, and world (so $e$ is semantically identical to
+    \code{DefectBot});
+  \item if $\mathrm{alive}(e) = \mathrm{true}$, then at every terminal world $w$
+    ($R(w) = \emptyset$), $e$ evaluates to $\mathrm{true}$ under \emph{every} valuation.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Immediate by structural induction on $e \in \mathcal{L}_{\Sigma_1}^+$, noting that at any
+terminal world $w$ with $R(w) = \emptyset$, $\Box_{\mathrm{self}}(\psi)$ holds vacuously
+for every $\psi \in \mathcal{L}_{\mathrm{mod}}$.
+\end{proof}
+
+\begin{theorem}[Wedge-Gluing Impossibility Theorem]\label{thm:wedge}
+Let $e_1, e_2 \in \mathcal{L}_{\Sigma_1}^+$ be any two positive $\Sigma_1$ modal strategies
+for Reasoners~$1$ and~$2$. Suppose $e_1$ is \emph{sucker-avoiding}, meaning that there
+exists a finite rooted $\GL$ frame $(W_1, R_1, r_0)$ (with $R_1(r_0) \neq \emptyset$ and no
+incoming $R_1$-edges into $r_0$) on which the unique fixed point $p_1^{\mathrm{coop}}$ of
+$e_1$ against \code{CooperateBot} ($p_{\mathrm{opp}} \equiv \mathrm{true}$) satisfies
+$p_1^{\mathrm{coop}}(r_0) = \mathrm{false}$.
+
+Construct the \emph{Disjoint-Cone Wedge Frame}
+$\mathcal{W} = (W_1 \sqcup \{w_{\mathrm{term}}\},\, \widetilde{R}_1,\, \widetilde{R}_2)$ by
+setting $\widetilde{R}_1 := R_1$ (supported on $W_1 \times W_1$) and
+$\widetilde{R}_2 := \{(r_0, w_{\mathrm{term}})\}$. Then:
+\begin{enumerate}
+  \item $\mathcal{W}$ is a finite ranked $\GL_2^{\Sigma_1}$ frame in which \emph{both}
+    Reasoner~$1$ and Reasoner~$2$ are consistent at the root $r_0$
+    ($\mathcal{W}, r_0 \models \neg\Box_1\bot \wedge \neg\Box_2\bot$); and
+  \item on $\mathcal{W}$, the unique simultaneous fixed point $(p_1, p_2)$ of
+    $(e_1(\Box_1), e_2(\Box_2))$ satisfies
+    \[
+      p_1(r_0) = \mathrm{false}
+      \quad\text{or}\quad
+      p_2(r_0) = \mathrm{false}.
+    \]
+\end{enumerate}
+In particular, \emph{no} pair of positive $\Sigma_1$ modal strategies can achieve both
+sucker-avoidance and guaranteed cooperation across consistent $\GL_2^{\Sigma_1}$ models.
+\end{theorem}
+
+\begin{proof}
+(1) Both $\widetilde{R}_1$ and $\widetilde{R}_2$ are irreflexive and transitive. Check the
+two cross-compositions:
+\begin{itemize}
+  \item $\widetilde{R}_1 \circ \widetilde{R}_2$: if $u \widetilde{R}_1 v$ and
+    $v \widetilde{R}_2 z$, then $v \widetilde{R}_2 z$ forces $v = r_0$, contradicting the
+    rootedness hypothesis that $r_0$ has no incoming $R_1$-edges. Thus
+    $\widetilde{R}_1 \circ \widetilde{R}_2 = \emptyset \subseteq \widetilde{R}_2$.
+  \item $\widetilde{R}_2 \circ \widetilde{R}_1$: if $u \widetilde{R}_2 v$, then
+    $v = w_{\mathrm{term}} \notin W_1$, which has no outgoing $\widetilde{R}_1$-edges. Thus
+    $\widetilde{R}_2 \circ \widetilde{R}_1 = \emptyset \subseteq \widetilde{R}_1$.
+\end{itemize}
+Because $R_1(r_0) \neq \emptyset$ and $\widetilde{R}_2(r_0) = \{w_{\mathrm{term}}\} \neq
+\emptyset$, both modalities are consistent at $r_0$.
+
+(2) By Lemma~\ref{lem:dead-end}, if $\mathrm{alive}(e_2) = \mathrm{false}$, then
+$p_2(r_0) = \mathrm{false}$. Assume $\mathrm{alive}(e_2) = \mathrm{true}$. Look at every
+non-root world $u \in W_1 \setminus \{r_0\}$: by definition of $\widetilde{R}_2$,
+$\widetilde{R}_2(u) = \emptyset$ (at $u$, Reasoner~$2$'s theory $T_2$ is inconsistent!).
+By Lemma~\ref{lem:dead-end}(2), $p_2(u) = \mathrm{true}$ for \emph{every}
+$u \in W_1 \setminus \{r_0\}$. Moreover, $W_1$ is $\widetilde{R}_1$-closed inside
+$\mathcal{W}$ and no world in $W_1$ has an $\widetilde{R}_1$-edge to $r_0$, so evaluating
+any $\Box_1$-formula at $u \in W_1$ inspects $p_2$ \emph{only} on $W_1 \setminus \{r_0\}$,
+where $p_2 \equiv \mathrm{true}$ coincides identically with \code{CooperateBot}! By strong
+induction on the Kripke rank of $(W_1, R_1)$, $p_1(u) = p_1^{\mathrm{coop}}(u)$ for all
+$u \in W_1$; at $u = r_0$ this yields $p_1(r_0) = p_1^{\mathrm{coop}}(r_0) = \mathrm{false}$.
+\end{proof}
+
+We close by characterizing when \code{PrudentBot}~\eqref{eq:prudent-def} cooperates across
+two theories $(T_1, T_2)$ and why Rosser witness comparison cannot substitute for $\GL$
+provability.
+
+\begin{theorem}[1-Consistency Band and Rosser--Kreisel Duality]\label{thm:band}
+Let $\mathcal{F}$ be a ranked $\GL_2^{\Sigma_1}$ frame.
+\begin{enumerate}
+  \item \textbf{1-Consistency Band:} Note that \code{PrudentBot}$(T_j)$ plays $C$
+    against \code{DefectBot} at world $u$ iff $R_j(u) = \emptyset$ ($\Box_j\bot$),
+    so returning $D$ against \code{DefectBot} is semantically $\neg\Box_j\bot$.
+    Consequently:
+    \begin{itemize}
+      \item[(a)] $(\text{\code{PrudentBot}}(T_1), \text{\code{PrudentBot}}(T_2))$ cooperates
+        at $w_0$ only if $\mathcal{F}, w_0 \models \Box_1(\neg\Box_1\bot \to \neg\Box_2\bot)
+        \wedge \Box_2(\neg\Box_2\bot \to \neg\Box_1\bot)$ (in arithmetic:
+        $T_1 + \Con(T_1) \vdash \Con(T_2)$ and $T_2 + \Con(T_2) \vdash \Con(T_1)$);
+      \item[(b)] conversely, on every ranked $\GL_2^{\Sigma_1}$ frame globally satisfying
+        $\neg\Box_1\bot \leftrightarrow \neg\Box_2\bot$ (equiconsistency over the base
+        theory, e.g., $\mathrm{ZF}$ vs.\ $\ZFC$), heterogeneous \code{PrudentBot} cooperates
+        at every world.
+    \end{itemize}
+    In particular, even for strictly comparable sound theories $T_1 = \PA$ and
+    $T_2 \in \{\PA + \Con(\PA),\, \ZFC\}$, Godel's second incompleteness theorem gives
+    $T_1 + \Con(T_1) = \PA + \Con(\PA) \nvdash \Con(T_2)$, forcing \emph{both} players to
+    defect $(D,D)$.
+  \item \textbf{Rosser consistency tautology vs.\ Kreisel--Lob obstruction:} For any
+    computable proof relation $\Prf : \mathbb{N} \times \mathrm{Form} \to \{\mathrm{true},
+    \mathrm{false}\}$ and contradiction constant $\bot$, define Rosser witness-comparison
+    provability
+    \[
+      \Box^{\mathrm{R}}\varphi \;:=\; \exists p \in \mathbb{N},\;
+      \Bigl(\Prf(p, \varphi) = \mathrm{true} \;\wedge\;
+      \forall q \le p,\ \Prf(q, \bot) = \mathrm{false}\Bigr).
+    \]
+    Then $\neg\Box^{\mathrm{R}}\bot$ is an unconditional first-order tautology (valid even
+    if $\Prf$ is inconsistent), yet \emph{no} modality $B$ internalizing its own
+    consistency $B(\neg B\bot)$ can satisfy Lob's rule at $\bot$ ($B(B\bot \to \bot) \to
+    B\bot$) without satisfying $B\bot$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(1) Part~(a) is immediate from the second conjunct of \eqref{eq:prudent-def}. For~(b), if
+$\neg\Box_1\bot \leftrightarrow \neg\Box_2\bot$ holds at every world of $\mathcal{F}$, then
+$\Box_1(\neg\Box_1\bot \to \neg\Box_2\bot)$ and $\Box_2(\neg\Box_2\bot \to \neg\Box_1\bot)$
+hold identically across $\mathcal{F}$, reducing \eqref{eq:prudent-def} to
+$p_1 \leftrightarrow \Box_1 p_2$ and $p_2 \leftrightarrow \Box_2 p_1$, which evaluate to
+$\mathrm{true}$ everywhere by Theorem~\ref{thm:threshold}(1) at $N = k = s = 2$. When
+$T_1 = \PA$ and $T_2 \supseteq \PA + \Con(\PA)$, $\PA + \Con(\PA) \vdash \Con(T_2)$ would
+imply $T_2 \vdash \Con(T_2)$, contradicting Godel's second incompleteness theorem; thus
+\code{PrudentBot}$(T_1)$ outputs $D$, and since $T_2$ is $\Sigma_1$-sound, $T_2$ cannot
+prove that \code{PrudentBot}$(T_1)$ outputs $C$, so \code{PrudentBot}$(T_2)$ also outputs $D$.
+
+(2) Suppose $\Box^{\mathrm{R}}\bot$ held for some witness $p \in \mathbb{N}$. Instantiating
+$\forall q \le p,\ \Prf(q,\bot) = \mathrm{false}$ at $q = p$ directly contradicts
+$\Prf(p,\bot) = \mathrm{true}$. Finally, since $\neg B\bot$ is definitionally $B\bot \to \bot$,
+applying $B(B\bot \to \bot) \to B\bot$ to $B(\neg B\bot)$ immediately yields $B\bot$
+(cf.\ Kreisel~\cite{Kreisel1953} and Guaspari and
+Solovay~\cite{GuaspariSolovay1979}).
+\end{proof}
+
+\section{Open Conjectures in Heterogeneous Provability Reflexivity}\label{sec:conjectures}
+
+Theorem~\ref{thm:wedge} rules out sucker-avoiding heterogeneous cooperation for unquantified
+$\Sigma_1$ provability operators $\Box_1, \Box_2$, where proof search has no explicit length
+parameter. Following Critch's single-theory parametric bounded Lob theorem~\cite{Critch2019},
+a natural escape route is to replace $\Box_i\varphi$ by \emph{explicitly length-bounded}
+provability predicates $\Box_{i,\le L}\varphi$ (decidable in finite time, hence closed under
+negation without non-halting!). Because $\neg\Box_{2,\le L}\bot$ is a \emph{bounded}
+($\Delta_0$) check rather than an unbounded $\Pi_1$ consistency statement $\Con(\ZFC)$,
+$\PA$ can verify $\neg\Box_{\ZFC, \le L}\bot$ for concrete polynomial bounds $L(n)$ by finite
+evaluation or cut-elimination bounds on bounded-depth reflection.
+
+\begin{conjecture}[Parametric Bounded Heterogeneous Prudence Conjecture]\label{conj:bounded-hetero}
+Let $T_1, T_2 \supseteq I\Sigma_1$ be any two $\Sigma_1$-sound recursively enumerable
+theories (for example, $T_1 = \PA$ and $T_2 = \ZFC$, with $T_1 + \Con(T_1) \nvdash \Con(T_2)$)
+whose length-bounded proof predicates $\Box_{1,\le L}$ and $\Box_{2,\le L}$ admit linear or
+polynomial cross-verification of bounded proof checks. Then there exist polynomial proof-bound
+schedules $(L_1, L_2)$ and halting programs $(M_1, M_2)$ using $\Box_{1,\le L_1}$ and
+$\Box_{2,\le L_2}$ respectively such that $(M_1, M_2)$ mutually cooperates $(C,C)$ in the
+standard model $\mathbb{N}$, defects against \code{DefectBot}, and defects against
+\code{CooperateBot}.
+\end{conjecture}
+
+Our second open conjecture concerns the exact Kripke rank complexity required to realize
+simultaneous fixed points in $\GL_2^{\Sigma_1}$. In single-modality $\GL$, a modalized
+fixed point of nesting depth $d$ stabilizes by Kripke rank $d + 1$~\cite{Boolos1993}. In
+bimodal $\GL_2^{\Sigma_1}$, alternating modalities can double the required rank chain.
+
+\begin{conjecture}[Polymodal Stabilization Rank Conjecture]\label{conj:rank}
+For every pair of positive modal strategies $(e_1, e_2) \in (\mathcal{L}_{\Sigma_1}^+)^2$ of
+maximum modal nesting depth $d := \max(\operatorname{depth}(e_1), \operatorname{depth}(e_2))$
+and every finite rooted $\GL_2^{\Sigma_1}$ frame $\mathcal{F} = (W, R_1, R_2, r_0)$, there
+exists a finite rooted $\GL_2^{\Sigma_1}$ frame $\mathcal{F}'$ of joint Kripke height at
+most $2d + 1$ whose unique fixed point has the exact same root truth value
+$(p_1(r_0), p_2(r_0))$ as $\mathcal{F}$.
+\end{conjecture}
+
+\section{Zero-Dependency Lean 4.35.0 Formalization and Trusted Base}\label{sec:lean}
+
+The results of Sections~\ref{sec:kripke}--\ref{sec:conjectures} are formalized in
+\code{anc/lean/} (Lean~4.35.0 core \code{Init} only, package
+\code{HeteroLob\allowbreak Equilibrium}). All 24 theorems in
+\code{AxiomAudit.lean} pass kernel checking using at most Lean's standard axioms
+(\code{propext}, \code{Classical.choice}, \code{Quot.sound}); notably, the Wedge-Gluing
+Impossibility Theorem (\code{wedge\us gluing\us impossibility}) is proved constructively
+without \code{Classical.choice}, and 10 theorems depend on \emph{zero} axioms. The
+trusted definitions are \code{PolyFrame}, \code{RankedPolyFrame},
+\code{IsThreshold\allowbreak Profile}, \code{ModalExpr}, \code{PosSigma1Expr},
+\code{evalPos}, and \code{RosserBox} (Table~\ref{tab:lean25}), cross-checked in
+\code{anc/verify.py}.
+
+\begin{table}[ht]
+\centering
+\caption{Correspondence between mathematical results and Lean~4.35.0 declarations in
+\code{HeteroLobEquilibrium}.}\label{tab:lean25}
+\small
+\begin{tabular}{p{0.44\textwidth}p{0.49\textwidth}}
+\toprule
+Mathematical statement & Lean~4 declaration (\code{HeteroLobEquilibrium.*}) \\
+\midrule
+Theorem~\ref{thm:acyclicity}(1) (collapse \& joint acyclicity) & \code{jointPath\us collapses\us to\us single\us step}, \code{jointPath\us acyclic} \\
+Soundness of K, 4, Cross-$\Sigma_1$, and Lob & \code{box\us imp}, \code{box\us four}, \code{box\us cross\us sigma1}, \code{ranked\us box\us lob} \\
+Theorem~\ref{thm:acyclicity}(2) (polymodal uniqueness) & \code{modalized\us system\us unique\us fixpoint} \\
+Theorem~\ref{thm:acyclicity}(3) ($2$-world sharpness) & \code{two\us world\us no\us cross\us sigma1\us multiple\us fixpoints} \\
+Theorem~\ref{thm:threshold}(1)--(2) ($s \ge k$ vs.\ $s < k$) & \code{threshold\us fairbot\us superthreshold\us cooperation}, \code{threshold\us fairbot\us subthreshold\us defection} \\
+Theorem~\ref{thm:threshold}(3) (strict Nash equilibrium) & \code{critical\us coalition\us strict\us equilibrium} \\
+Lemma~\ref{lem:dead-end} (dead-end $\Sigma_1$ dichotomy) & \code{posSigma1\us dead\us when\us not\us alive}, \code{posSigma1\us true\us at\us dead\us end} \\
+Theorem~\ref{thm:wedge} (Wedge-Gluing Impossibility) & \code{mkWedgePolyFrame}, \code{wedge\us gluing\us impossibility} \\
+Theorem~\ref{thm:band}(1) (1-Consistency Band) & \code{hetero\us prudent\us band\us necessary}, \code{hetero\us prudent\us band\us sufficient} \\
+Theorem~\ref{thm:band}(2) (Rosser--Kreisel duality) & \code{rosser\us consistency\us tautology}, \code{kreisel\us lob\us obstruction} \\
+Conjectures~\ref{conj:bounded-hetero} \& \ref{conj:rank} & \code{ParametricBounded\allowbreak HeteroPrudenceConjecture}, \code{PolymodalStabilization\allowbreak DepthConjecture} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{11}
+
+\bibitem{Barasz2014}
+M.~Barasz, P.~Christiano, B.~Fallenstein, M.~Herreshoff, P.~LaVictoire, and E.~Yudkowsky,
+\emph{Robust Cooperation in the Prisoner's Dilemma: Program Equilibrium via Provability Logic},
+preprint, arXiv:1401.5577, 2014.
+
+\bibitem{Boolos1993}
+G.~Boolos,
+\emph{The Logic of Provability},
+Cambridge University Press, Cambridge, 1993,
+doi:10.1017/CBO9780511625183.
+
+\bibitem{Critch2019}
+A.~Critch,
+\emph{A parametric, resource-bounded generalization of Lob's theorem, and a robust cooperation criterion for open-source game theory},
+Journal of Symbolic Logic \textbf{84} (2019), no.~4, 1368--1381,
+doi:10.1017/jsl.2017.42.
+
+\bibitem{GuaspariSolovay1979}
+D.~Guaspari and R.~M.~Solovay,
+\emph{Rosser sentences},
+Annals of Mathematical Logic \textbf{16} (1979), no.~1, 81--99,
+doi:10.1016/0003-4843(79)90017-2.
+
+\bibitem{Howard1988}
+J.~V.~Howard,
+\emph{Cooperation in the Prisoner's Dilemma},
+Theory and Decision \textbf{24} (1988), no.~3, 203--213,
+doi:10.1007/BF00148954.
+
+\bibitem{Kreisel1953}
+G.~Kreisel,
+\emph{On a problem of Henkin's},
+Indagationes Mathematicae \textbf{15} (1953), 405--406,
+doi:10.1016/S1385-7258(53)50050-2.
+
+\bibitem{Lob1955}
+M.~H.~Lob,
+\emph{Solution of a problem of Leon Henkin},
+Journal of Symbolic Logic \textbf{20} (1955), no.~2, 115--118,
+doi:10.2307/2266895.
+
+\bibitem{Oesterheld2019}
+C.~Oesterheld,
+\emph{Robust program equilibrium},
+Theory and Decision \textbf{86} (2019), no.~1, 143--159,
+doi:10.1007/s11238-018-9679-3.
+
+\bibitem{Solovay1976}
+R.~M.~Solovay,
+\emph{Provability interpretations of modal logic},
+Israel Journal of Mathematics \textbf{25} (1976), no.~3--4, 287--304,
+doi:10.1007/BF02757006.
+
+\bibitem{Tennenholtz2004}
+M.~Tennenholtz,
+\emph{Program equilibrium},
+Games and Economic Behavior \textbf{49} (2004), no.~2, 363--373,
+doi:10.1016/j.geb.2004.02.002.
+
+\end{thebibliography}
+
+\end{document}

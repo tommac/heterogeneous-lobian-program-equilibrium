@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the paper."
+title: "Heterogeneous Provability Reflexivity: Wedge-Gluing Impossibility, the 1-Consistency Band, and Threshold Program Equilibrium"
+version: "1.0.0"
+repository-code: "https://github.com/tommac/heterogeneous-lobian-program-equilibrium"
+license: CC-BY-4.0
+authors:
+  - family-names: "Maciejewski"
+    given-names: "Tom"
+    orcid: "https://orcid.org/0009-0004-5702-5302"
+doi: "10.5281/zenodo.25213786"
+keywords:
+  - "provability logic"
+  - "Lob's theorem"
+  - "program equilibrium"
+  - "heterogeneous formal theories"
+  - "Kripke semantics"
+  - "Rosser provability"
+  - "Lean 4"
+  - "formal verification"
+preferred-citation:
+  type: generic
+  title: "Heterogeneous Provability Reflexivity: Wedge-Gluing Impossibility, the 1-Consistency Band, and Threshold Program Equilibrium"
+  authors:
+    - family-names: "Maciejewski"
+      given-names: "Tom"
+      orcid: "https://orcid.org/0009-0004-5702-5302"
+  year: 2026
+  notes: "Preprint"
+  doi: "10.5281/zenodo.25213786"

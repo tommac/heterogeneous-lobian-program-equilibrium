@@ -1,0 +1,28 @@
+'HeteroLobEquilibrium.polyFrame_trans' does not depend on any axioms
+'HeteroLobEquilibrium.jointPath_collapses_to_single_step' does not depend on any axioms
+'HeteroLobEquilibrium.jointPath_acyclic' does not depend on any axioms
+'HeteroLobEquilibrium.consistent_iff_not_box_false' does not depend on any axioms
+'HeteroLobEquilibrium.box_imp' does not depend on any axioms
+'HeteroLobEquilibrium.box_four' does not depend on any axioms
+'HeteroLobEquilibrium.box_cross_sigma1' does not depend on any axioms
+'HeteroLobEquilibrium.ranked_box_lob' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HeteroLobEquilibrium.modalized_system_unique_fixpoint' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HeteroLobEquilibrium.countFin_split_at' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HeteroLobEquilibrium.threshold_fairbot_superthreshold_cooperation' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'HeteroLobEquilibrium.threshold_fairbot_subthreshold_defection' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'HeteroLobEquilibrium.critical_coalition_strict_equilibrium' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HeteroLobEquilibrium.posSigma1_dead_when_not_alive' depends on axioms: [propext]
+'HeteroLobEquilibrium.posSigma1_true_at_dead_end' depends on axioms: [propext, Quot.sound]
+'HeteroLobEquilibrium.evalPos_cone_pullback' depends on axioms: [propext, Quot.sound]
+'HeteroLobEquilibrium.mkWedgePolyFrame' depends on axioms: [propext, Quot.sound]
+'HeteroLobEquilibrium.wedge_gluing_impossibility' depends on axioms: [propext, Quot.sound]
+'HeteroLobEquilibrium.hetero_prudent_band_necessary' depends on axioms: [propext, Quot.sound]
+'HeteroLobEquilibrium.hetero_prudent_band_sufficient' depends on axioms: [propext, Classical.choice, Quot.sound]
+'HeteroLobEquilibrium.rosser_consistency_tautology' does not depend on any axioms
+'HeteroLobEquilibrium.kreisel_lob_obstruction' does not depend on any axioms
+'HeteroLobEquilibrium.two_world_no_cross_sigma1_multiple_fixpoints' does not depend on any axioms
+'HeteroLobEquilibrium.kernel_verified_fair_vs_prudent_wedge_dichotomy' depends on axioms: [propext, Quot.sound]

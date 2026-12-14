@@ -1,0 +1,2 @@
+$ python3 anc/verify.py
+PASS: Heterogeneous Provability Reflexivity verification suite passed all exhaustive polymodal GL_2^{Sigma_1} acyclicity, uniqueness, k-of-N threshold equilibrium, wedge-gluing impossibility, and 1-consistency band checks.
